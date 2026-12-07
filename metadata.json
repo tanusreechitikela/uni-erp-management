@@ -1,0 +1,8 @@
+{
+  "name": "University ERP – Placements Management",
+  "description": "Enterprise university campus recruitment lifecycle management dashboard covering students, automated eligibility, placement drives, jobs, applications, shortlisting, interviews, offers, policies, events, communications, institutional compliance reports, and RBAC.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
