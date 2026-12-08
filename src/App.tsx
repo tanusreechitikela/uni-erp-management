@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ERPProvider, useERP } from './context/ERPContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { Topbar } from './components/layout/Topbar';
@@ -23,8 +23,9 @@ import { EventsPage } from './pages/EventsPage';
 import { CommunicationPage } from './pages/CommunicationPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { EmployerPortalApp } from './employer/EmployerPortalApp';
 
-const ERPShell: React.FC = () => {
+const ERPShell: React.FC<{ onSwitchToEmployer: () => void }> = ({ onSwitchToEmployer }) => {
   const { activeModule, loggedOut, can, currentRole, currentUser } = useERP();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -90,6 +91,7 @@ const ERPShell: React.FC = () => {
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        onSwitchToEmployer={onSwitchToEmployer}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -115,9 +117,41 @@ const ERPShell: React.FC = () => {
 };
 
 export default function App() {
+  const [activePortal, setActivePortal] = useState<'employer' | 'placements'>('employer');
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('vanguard_erp_dark_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) root.classList.add('dark');
+    else root.classList.remove('dark');
+    try {
+      localStorage.setItem('vanguard_erp_dark_mode', String(darkMode));
+    } catch {
+      // ignore
+    }
+  }, [darkMode]);
+
+  const toggleDarkMode = () => setDarkMode((d) => !d);
+
+  if (activePortal === 'employer') {
+    return (
+      <EmployerPortalApp
+        darkMode={darkMode}
+        toggleDarkMode={toggleDarkMode}
+        onSwitchToPlacements={() => setActivePortal('placements')}
+      />
+    );
+  }
+
   return (
     <ERPProvider>
-      <ERPShell />
+      <ERPShell onSwitchToEmployer={() => setActivePortal('employer')} />
     </ERPProvider>
   );
 }

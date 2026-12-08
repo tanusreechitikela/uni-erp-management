@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowLeftRight,
   Award,
   BarChart3,
   Briefcase,
@@ -52,6 +53,7 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  onSwitchToEmployer?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -59,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
+  onSwitchToEmployer,
 }) => {
   const { activeModule, setActiveModule, clearNavFilter, can, currentRole } = useERP();
 
@@ -152,9 +155,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Role Context Footer */}
       {(!collapsed || isMobile) && (
-        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
-          <div className="font-medium text-slate-700 dark:text-slate-300 truncate">{currentRole.name}</div>
-          <div className="mt-0.5">Demonstration Mode · Sample Data</div>
+        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 space-y-2">
+          <div>
+            <div className="font-medium text-slate-700 dark:text-slate-300 truncate">{currentRole.name}</div>
+            <div className="mt-0.5">Demonstration Mode · Sample Data</div>
+          </div>
+          {onSwitchToEmployer && (
+            <button
+              type="button"
+              onClick={onSwitchToEmployer}
+              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#1E3A5F]/25 bg-[#1E3A5F]/5 px-2.5 py-1.5 text-xs font-medium text-[#1E3A5F] hover:bg-[#1E3A5F]/10 whitespace-nowrap dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+              <span>Employer / Recruiter Portal</span>
+            </button>
+          )}
         </div>
       )}
     </div>

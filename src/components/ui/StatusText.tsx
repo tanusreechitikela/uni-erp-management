@@ -23,9 +23,16 @@ const POSITIVE_STATUSES = new Set([
   'Accepted',
   'Joined',
   'Present',
+  'Attended',
   'Passed',
+  'Pass',
   'Active',
   'Registered',
+  'Confirmed',
+  'Results Published',
+  'Strong Hire',
+  'Hire',
+  'Offer Accepted',
   'Delivered (In-App)',
   'Success',
   'Resolved',
@@ -42,16 +49,28 @@ const WARNING_STATUSES = new Set([
   'Interview Scheduled',
   'Shortlisted',
   'On Hold',
+  'Hold / Waitlist',
   'Waiting List',
   'Waitlisted',
   'Rescheduled',
+  'Reschedule Requested',
   'Released',
+  'Offer Released',
   'Viewed',
+  'Requested',
+  'Scheduled',
+  'Invited',
+  'Submitted',
+  'Started',
+  'Paused',
+  'Borderline',
+  'Expiring Soon',
   'Internship Only',
   'Warning',
   'Open',
   'Upcoming',
   'Temporary Block',
+  'Medium',
 ]);
 
 const NEGATIVE_STATUSES = new Set([
@@ -60,16 +79,24 @@ const NEGATIVE_STATUSES = new Set([
   'Cancelled',
   'Withdrawn',
   'Declined',
+  'Offer Declined',
   'Expired',
   'Absent',
   'No Show',
   'Failed',
+  'Fail',
+  'No Hire',
+  'Revoked',
+  'Suspended',
+  'Suspicious',
   'Debarred',
   'Permanent Debarment',
   'Violation',
   'Critical',
+  'High',
   'Blocked',
   'Blocked — Integration Not Configured',
+  'Blocked — Gateway Not Connected',
   'Action Taken',
 ]);
 
@@ -77,7 +104,7 @@ export function resolveStatusTone(status: string): Tone {
   if (POSITIVE_STATUSES.has(status)) return 'positive';
   if (NEGATIVE_STATUSES.has(status)) return 'negative';
   if (WARNING_STATUSES.has(status)) return 'warning';
-  if (status === 'Applied' || status === 'Draft' || status === 'Unplaced') return 'info';
+  if (status === 'Applied' || status === 'Draft' || status === 'Unplaced' || status === 'New' || status === 'Screening' || status === 'Available' || status === 'Low') return 'info';
   return 'neutral';
 }
 
