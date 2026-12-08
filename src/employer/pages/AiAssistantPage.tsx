@@ -15,7 +15,6 @@ import {
   EmployerAITask,
   runEmployerAI,
 } from '../services/employerAiService';
-import { runLocalDemoEmployerAI } from '../services/localDemoAi';
 
 interface AiToolItem {
   task: EmployerAITask;
@@ -59,8 +58,8 @@ export const AiAssistantPage: React.FC = () => {
 
   const [aiHealth, setAiHealth] = useState<{ aiConfigured: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<EmployerAIResult | null>(null);
-  const [resultMode, setResultMode] = useState<'live' | 'local' | null>(null);
   const [modelUsed, setModelUsed] = useState<string>('');
   const [editableDraft, setEditableDraft] = useState('');
 
@@ -70,11 +69,24 @@ export const AiAssistantPage: React.FC = () => {
       .catch(() => setAiHealth({ aiConfigured: false }));
   }, []);
 
-  const job = visibleJobs.find((j) => j.id === selectedJobId);
-  const cand = candidates.find((c) => c.id === selectedCandidateId);
+  useEffect(() => {
+    if (visibleJobs.length > 0 && !visibleJobs.some((j) => j.id === selectedJobId)) {
+      setSelectedJobId(visibleJobs[0].id);
+    }
+  }, [visibleJobs, selectedJobId]);
+
+  useEffect(() => {
+    if (candidates.length > 0 && !candidates.some((c) => c.id === selectedCandidateId)) {
+      setSelectedCandidateId(candidates[0].id);
+    }
+  }, [candidates, selectedCandidateId]);
+
+  const job = visibleJobs.find((j) => j.id === selectedJobId) ?? visibleJobs[0];
+  const cand = candidates.find((c) => c.id === selectedCandidateId) ?? candidates[0];
 
   const handleRun = async () => {
     setLoading(true);
+    setErrorMessage(null);
     const contextPayload: Record<string, unknown> = {
       title: job?.title ?? 'Campus Role',
       jobTitle: job?.title ?? 'Campus Role',
@@ -96,24 +108,17 @@ export const AiAssistantPage: React.FC = () => {
     };
 
     try {
-      if (aiHealth?.aiConfigured) {
-        const resp = await runEmployerAI(selectedTask, contextPayload);
-        setResult(resp.result);
-        setEditableDraft(resp.result.draftText || resp.result.summary);
-        setResultMode('live');
-        setModelUsed(resp.model);
-      } else {
-        throw new Error('Server Gemini API key not configured');
-      }
-    } catch {
-      const local = runLocalDemoEmployerAI(selectedTask, contextPayload);
-      setResult(local);
-      setEditableDraft(local.draftText || local.summary);
-      setResultMode('local');
-      setModelUsed('Local Demonstration Assistant (Rule-Based)');
+      const resp = await runEmployerAI(selectedTask, contextPayload);
+      setResult(resp.result);
+      setEditableDraft(resp.result.draftText || resp.result.summary || '');
+      setModelUsed(resp.model);
+      addAuditLog('ai_assistant', 'RUN_AI_ASSISTANT', 'EmployerAI', selectedTask, `Generated human-in-the-loop AI assistance for ${selectedTask}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unable to reach AI assistant service.';
+      setErrorMessage(message);
+      addToast({ type: 'error', title: 'AI Assistant Error', message });
     } finally {
       setLoading(false);
-      addAuditLog('ai_assistant', 'RUN_AI_ASSISTANT', 'EmployerAI', selectedTask, `Generated human-in-the-loop AI assistance for ${selectedTask}`);
     }
   };
 
@@ -138,7 +143,7 @@ export const AiAssistantPage: React.FC = () => {
         <div className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900">
           <Cpu className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-sky-400" />
           <span className="font-medium text-slate-700 dark:text-slate-200">
-            {aiHealth?.aiConfigured ? 'Live Gemini Backend Ready' : 'Local Demo Assistant Mode'}
+            {aiHealth === null ? 'Checking AI Service...' : aiHealth.aiConfigured ? 'Live Gemini Backend Ready' : 'AI Service Unavailable'}
           </span>
         </div>
       </div>
@@ -216,13 +221,23 @@ export const AiAssistantPage: React.FC = () => {
             </button>
           </div>
 
+          {errorMessage && (
+            <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+              <div>
+                <div className="font-semibold">Unable to generate AI output</div>
+                <p className="mt-0.5">{errorMessage}</p>
+              </div>
+            </div>
+          )}
+
           {result && (
             <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4 text-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">{result.title}</h4>
                   <div className="text-[11px] text-slate-500">
-                    Engine: {modelUsed} {resultMode === 'local' && '· Fallback Active'}
+                    Engine: {modelUsed}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -240,19 +255,19 @@ export const AiAssistantPage: React.FC = () => {
 
               <p className="text-slate-700 dark:text-slate-200">{result.summary}</p>
 
-              {result.highlights.length > 0 && (
+              {(result.highlights ?? []).length > 0 && (
                 <div className="rounded-md bg-slate-50 p-3 dark:bg-slate-800/60">
                   <div className="font-semibold text-slate-900 dark:text-white mb-1">Key Highlights & Recommendations</div>
                   <ul className="list-disc space-y-1 pl-4 text-slate-600 dark:text-slate-300">
-                    {result.highlights.map((item, idx) => <li key={idx}>{item}</li>)}
+                    {(result.highlights ?? []).map((item, idx) => <li key={idx}>{item}</li>)}
                   </ul>
                 </div>
               )}
 
-              {result.extractedItems.length > 0 && (
+              {(result.extractedItems ?? []).length > 0 && (
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-white mb-1">Extracted Criteria / Items</div>
-                  <div className="text-slate-600 dark:text-slate-300">{result.extractedItems.join(' · ')}</div>
+                  <div className="text-slate-600 dark:text-slate-300">{(result.extractedItems ?? []).join(' · ')}</div>
                 </div>
               )}
 
@@ -267,7 +282,7 @@ export const AiAssistantPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-slate-800">
-                <span><strong>Explicit Criteria Used:</strong> {result.criteriaUsed.join(' · ')}</span>
+                <span><strong>Explicit Criteria Used:</strong> {(result.criteriaUsed ?? []).join(' · ') || 'Job context'}</span>
                 <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
                   <AlertCircle className="h-3.5 w-3.5" /> {result.humanReviewNote}
                 </span>

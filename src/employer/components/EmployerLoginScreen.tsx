@@ -1,13 +1,9 @@
 import React, { useState } from 'react';
-import { Building2, ShieldCheck, ArrowRight, ArrowLeftRight } from 'lucide-react';
+import { Building2, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useEmployer } from '../context/EmployerContext';
 import { EMPLOYER_IMAGES } from '../data/employerSeedData';
 
-interface EmployerLoginScreenProps {
-  onSwitchToPlacements?: () => void;
-}
-
-export const EmployerLoginScreen: React.FC<EmployerLoginScreenProps> = ({ onSwitchToPlacements }) => {
+export const EmployerLoginScreen: React.FC = () => {
   const { employers, recruiters, roles, loginAsRecruiter, activeEmployer, switchEmployer } = useEmployer();
   const [selectedEmployerId, setSelectedEmployerId] = useState(activeEmployer.id);
 
@@ -48,15 +44,6 @@ export const EmployerLoginScreen: React.FC<EmployerLoginScreenProps> = ({ onSwit
             <ShieldCheck className="h-4 w-4 text-emerald-400" />
             Strict Multi-Tenant Isolation & RBAC
           </span>
-          {onSwitchToPlacements && (
-            <button
-              onClick={onSwitchToPlacements}
-              className="inline-flex items-center gap-1.5 font-medium text-sky-300 hover:text-white whitespace-nowrap"
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5" />
-              Placements ERP
-            </button>
-          )}
         </div>
       </div>
 

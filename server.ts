@@ -26,6 +26,41 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
+function extractApiErrorMessage(err: unknown): string {
+  let message = err instanceof Error ? err.message : 'Unexpected Gemini API error.';
+  try {
+    const parsed = JSON.parse(message) as { error?: { message?: string } };
+    if (parsed?.error?.message) {
+      message = parsed.error.message;
+    }
+  } catch {
+    // Keep plain string message
+  }
+  return message;
+}
+
+function safeParseJson<T extends Record<string, unknown>>(rawText: string): T {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  if (!cleaned) {
+    return {} as T;
+  }
+  return JSON.parse(cleaned) as T;
+}
+
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => String(item)) : [];
+}
+
+function isRetryableStatus(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const status = (err as { status?: number }).status;
+  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+}
+
 async function generateStructuredWithFallback(
   ai: GoogleGenAI,
   params: {
@@ -34,22 +69,31 @@ async function generateStructuredWithFallback(
     responseSchema: Record<string, unknown>;
   }
 ): Promise<{ text: string; model: string }> {
-  const models = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  const models = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
   let lastError: unknown = null;
+
   for (const model of models) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: params.contents,
-        config: {
-          systemInstruction: params.systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: params.responseSchema as never,
-        },
-      });
-      return { text: response.text || '{}', model };
-    } catch (err) {
-      lastError = err;
+    const maxAttempts = model === 'gemini-4-hydrogen' ? 2 : 1;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: params.contents,
+          config: {
+            systemInstruction: params.systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: params.responseSchema as never,
+          },
+        });
+        return { text: response.text || '{}', model };
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxAttempts && isRetryableStatus(err)) {
+          await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+          continue;
+        }
+        break;
+      }
     }
   }
   throw lastError;
@@ -107,9 +151,27 @@ async function startServer() {
               summary: { type: Type.STRING },
               sourceCitations: { type: Type.ARRAY, items: { type: Type.STRING } },
             },
+            required: ['title', 'requiredSkills', 'eligibleBranches', 'summary', 'sourceCitations'],
           },
         });
-        res.json({ result: JSON.parse(out.text), model: out.model });
+        const parsed = safeParseJson<Record<string, unknown>>(out.text);
+        res.json({
+          result: {
+            title: String(parsed.title || ''),
+            category: String(parsed.category || ''),
+            employmentType: String(parsed.employmentType || ''),
+            location: String(parsed.location || ''),
+            workMode: String(parsed.workMode || ''),
+            minCgpa: Number(parsed.minCgpa ?? 0),
+            maxBacklogs: Number(parsed.maxBacklogs ?? 0),
+            ctcLpa: Number(parsed.ctcLpa ?? 0),
+            requiredSkills: asStringArray(parsed.requiredSkills),
+            eligibleBranches: asStringArray(parsed.eligibleBranches),
+            summary: String(parsed.summary || ''),
+            sourceCitations: asStringArray(parsed.sourceCitations),
+          },
+          model: out.model,
+        });
         return;
       }
 
@@ -130,9 +192,30 @@ async function startServer() {
               recommendations: { type: Type.ARRAY, items: { type: Type.STRING } },
               sourceSnippets: { type: Type.ARRAY, items: { type: Type.STRING } },
             },
+            required: [
+              'extractedSkills',
+              'certifications',
+              'projects',
+              'completenessPercentage',
+              'missingSections',
+              'recommendations',
+              'sourceSnippets',
+            ],
           },
         });
-        res.json({ result: JSON.parse(out.text), model: out.model });
+        const parsed = safeParseJson<Record<string, unknown>>(out.text);
+        res.json({
+          result: {
+            extractedSkills: asStringArray(parsed.extractedSkills),
+            certifications: asStringArray(parsed.certifications),
+            projects: asStringArray(parsed.projects),
+            completenessPercentage: Number(parsed.completenessPercentage ?? 0),
+            missingSections: asStringArray(parsed.missingSections),
+            recommendations: asStringArray(parsed.recommendations),
+            sourceSnippets: asStringArray(parsed.sourceSnippets),
+          },
+          model: out.model,
+        });
         return;
       }
 
@@ -150,9 +233,19 @@ async function startServer() {
               bottlenecks: { type: Type.ARRAY, items: { type: Type.STRING } },
               recommendedActions: { type: Type.ARRAY, items: { type: Type.STRING } },
             },
+            required: ['executiveSummary', 'keyFindings', 'bottlenecks', 'recommendedActions'],
           },
         });
-        res.json({ result: JSON.parse(out.text), model: out.model });
+        const parsed = safeParseJson<Record<string, unknown>>(out.text);
+        res.json({
+          result: {
+            executiveSummary: String(parsed.executiveSummary || ''),
+            keyFindings: asStringArray(parsed.keyFindings),
+            bottlenecks: asStringArray(parsed.bottlenecks),
+            recommendedActions: asStringArray(parsed.recommendedActions),
+          },
+          model: out.model,
+        });
         return;
       }
 
@@ -171,16 +264,26 @@ async function startServer() {
               rationale: { type: Type.STRING },
               trainingSuggestions: { type: Type.ARRAY, items: { type: Type.STRING } },
             },
+            required: ['advisoryMatchPercent', 'matchedSkills', 'missingSkills', 'rationale', 'trainingSuggestions'],
           },
         });
-        res.json({ result: JSON.parse(out.text), model: out.model });
+        const parsed = safeParseJson<Record<string, unknown>>(out.text);
+        res.json({
+          result: {
+            advisoryMatchPercent: Number(parsed.advisoryMatchPercent ?? 0),
+            matchedSkills: asStringArray(parsed.matchedSkills),
+            missingSkills: asStringArray(parsed.missingSkills),
+            rationale: String(parsed.rationale || ''),
+            trainingSuggestions: asStringArray(parsed.trainingSuggestions),
+          },
+          model: out.model,
+        });
         return;
       }
 
       res.status(400).json({ error: `Unsupported AI task: ${task}` });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unexpected Gemini API error.';
-      res.status(502).json({ code: 'AI_UPSTREAM_ERROR', error: message });
+      res.status(502).json({ code: 'AI_UPSTREAM_ERROR', error: extractApiErrorMessage(err) });
     }
   });
 
@@ -218,18 +321,37 @@ async function startServer() {
             cautions: { type: Type.ARRAY, items: { type: Type.STRING } },
             humanReviewNote: { type: Type.STRING },
           },
+          required: [
+            'title',
+            'summary',
+            'criteriaUsed',
+            'draftText',
+            'highlights',
+            'extractedItems',
+            'cautions',
+            'humanReviewNote',
+          ],
         },
       });
-      res.json({ result: JSON.parse(out.text), model: out.model, live: true });
+      const parsed = safeParseJson<Record<string, unknown>>(out.text);
+      res.json({
+        result: {
+          title: String(parsed.title || 'Recruiter Assistant Output'),
+          summary: String(parsed.summary || ''),
+          criteriaUsed: asStringArray(parsed.criteriaUsed),
+          draftText: String(parsed.draftText || ''),
+          highlights: asStringArray(parsed.highlights),
+          extractedItems: asStringArray(parsed.extractedItems),
+          cautions: asStringArray(parsed.cautions),
+          humanReviewNote: String(
+            parsed.humanReviewNote || 'Human review and confirmation required before applying or sending.'
+          ),
+        },
+        model: out.model,
+        live: true,
+      });
     } catch (err: unknown) {
-      let message = err instanceof Error ? err.message : 'Unexpected Gemini API error.';
-      try {
-        const parsed = JSON.parse(message) as { error?: { message?: string } };
-        if (parsed?.error?.message) message = parsed.error.message;
-      } catch {
-        // keep plain string message
-      }
-      res.status(502).json({ code: 'AI_UPSTREAM_ERROR', error: message });
+      res.status(502).json({ code: 'AI_UPSTREAM_ERROR', error: extractApiErrorMessage(err) });
     }
   });
 

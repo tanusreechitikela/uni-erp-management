@@ -29,10 +29,9 @@ import { SettingsSecurityPage } from './pages/SettingsSecurityPage';
 interface EmployerPortalAppProps {
   darkMode: boolean;
   toggleDarkMode: () => void;
-  onSwitchToPlacements?: () => void;
 }
 
-const EmployerShell: React.FC<{ onSwitchToPlacements?: () => void }> = ({ onSwitchToPlacements }) => {
+const EmployerShell: React.FC = () => {
   const {
     isAuthenticated,
     activeModule,
@@ -45,7 +44,7 @@ const EmployerShell: React.FC<{ onSwitchToPlacements?: () => void }> = ({ onSwit
   if (!isAuthenticated) {
     return (
       <>
-        <EmployerLoginScreen onSwitchToPlacements={onSwitchToPlacements} />
+        <EmployerLoginScreen />
         <EmployerToastContainer />
       </>
     );
@@ -109,7 +108,7 @@ const EmployerShell: React.FC<{ onSwitchToPlacements?: () => void }> = ({ onSwit
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <EmployerSidebar onSwitchToPlacements={onSwitchToPlacements} />
+      <EmployerSidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <EmployerTopbar />
@@ -134,11 +133,10 @@ const EmployerShell: React.FC<{ onSwitchToPlacements?: () => void }> = ({ onSwit
 export const EmployerPortalApp: React.FC<EmployerPortalAppProps> = ({
   darkMode,
   toggleDarkMode,
-  onSwitchToPlacements,
 }) => {
   return (
     <EmployerProvider darkMode={darkMode} toggleDarkMode={toggleDarkMode}>
-      <EmployerShell onSwitchToPlacements={onSwitchToPlacements} />
+      <EmployerShell />
     </EmployerProvider>
   );
 };

@@ -20,7 +20,6 @@ import {
   Bell,
   Sparkles,
   ShieldCheck,
-  ArrowLeftRight,
   X,
 } from 'lucide-react';
 import { EmployerModuleId } from '../types/employer';
@@ -66,11 +65,7 @@ const GROUPS: EmployerNavItem['group'][] = [
   'Governance & Tools',
 ];
 
-interface EmployerSidebarProps {
-  onSwitchToPlacements?: () => void;
-}
-
-export const EmployerSidebar: React.FC<EmployerSidebarProps> = ({ onSwitchToPlacements }) => {
+export const EmployerSidebar: React.FC = () => {
   const {
     activeModule,
     navigate,
@@ -177,22 +172,13 @@ export const EmployerSidebar: React.FC<EmployerSidebarProps> = ({ onSwitchToPlac
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-3 space-y-2">
+        <div className="border-t border-white/10 p-3">
           <div className="px-2 text-[11px] text-slate-300">
             <div className="truncate font-medium text-white">{activeRole.name}</div>
             <div className="truncate text-slate-400">
               {activeEmployer.verificationStatus} · Tenant Isolated
             </div>
           </div>
-          {onSwitchToPlacements && (
-            <button
-              onClick={onSwitchToPlacements}
-              className="flex w-full items-center justify-center gap-2 rounded-md border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white whitespace-nowrap transition-colors hover:bg-white/20"
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-              <span>University Placements ERP</span>
-            </button>
-          )}
         </div>
       </aside>
     </>

@@ -13,7 +13,6 @@ import { useEmployer } from '../context/EmployerContext';
 import { JobScreeningQuestion, ScreeningQuestionType } from '../types/employer';
 import { Modal } from '../../components/ui/Modal';
 import { runEmployerAI } from '../services/employerAiService';
-import { runLocalDemoEmployerAI } from '../services/localDemoAi';
 
 const QUESTION_TYPES: ScreeningQuestionType[] = ['Multiple Choice', 'Yes/No', 'Short Answer', 'Technical'];
 
@@ -104,17 +103,11 @@ export const JdScreeningStudioPage: React.FC = () => {
         employmentType: job.employmentType,
         ctc: `${job.annualCtcLpa} LPA`,
       });
-      setAiDraftText(res.result.draftText || res.result.summary);
-      setAiCriteria(res.result.criteriaUsed);
-    } catch {
-      const local = runLocalDemoEmployerAI('draft_jd', {
-        title: job.title,
-        department: job.department,
-        skills: job.eligibility.requiredSkills.join(', '),
-      });
-      setAiDraftText(local.draftText || local.summary);
-      setAiCriteria(local.criteriaUsed);
-      addToast({ type: 'info', title: 'Generated with Local Demo Assistant', message: 'Review and edit before applying.' });
+      setAiDraftText(res.result.draftText || res.result.summary || '');
+      setAiCriteria(res.result.criteriaUsed ?? []);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unable to generate AI job description draft.';
+      addToast({ type: 'error', title: 'AI Draft Helper Error', message });
     } finally {
       setAiLoading(false);
     }
